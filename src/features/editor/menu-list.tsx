@@ -82,7 +82,7 @@ const MenuButton = memo<{
       className={cn(
         "flex flex-col items-center justify-center gap-1 w-full py-2.5 px-1 rounded-lg transition-all duration-200",
         isActive
-          ? "bg-gradient-to-br from-violet-500/20 to-pink-500/20 text-white border border-violet-500/30"
+          ? "bg-violet-500/20 text-white border border-violet-500/30"
           : "text-muted-foreground hover:text-foreground hover:bg-white/5"
       )}
       aria-label={item.ariaLabel}

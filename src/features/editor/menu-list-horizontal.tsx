@@ -75,7 +75,7 @@ function MenuButton({ item, isActive, onClick }: MenuButtonProps) {
       className={cn(
         "flex flex-col items-center justify-center gap-1 px-3 py-2 rounded-lg transition-all min-w-[60px]",
         isActive
-          ? "bg-gradient-to-br from-violet-500/20 to-pink-500/20 text-white border border-violet-500/30"
+          ? "bg-violet-500/20 text-white border border-violet-500/30"
           : "text-muted-foreground hover:text-foreground hover:bg-white/5"
       )}
     >

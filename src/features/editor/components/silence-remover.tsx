@@ -353,7 +353,7 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
             <Button
               onClick={handleAnalyze}
               disabled={isProcessing}
-              className="bg-gradient-to-r from-violet-600 to-pink-600"
+              className="bg-violet-600"
             >
               {isProcessing ? (
                 <>
@@ -370,7 +370,7 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
           ) : (
             <Button
               onClick={handleApply}
-              className="bg-gradient-to-r from-violet-600 to-pink-600"
+              className="bg-violet-600"
             >
               <Scissors className="w-4 h-4 mr-2" />
               Apply {mode === "remove" ? "Cuts" : "Markers"}

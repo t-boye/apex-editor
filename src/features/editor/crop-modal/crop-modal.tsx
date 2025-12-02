@@ -125,7 +125,7 @@ const CropModal = () => {
           }}
         >
           <DialogOverlay className="z-[300] bg-zinc-950/80">
-            <DialogContent className="z-[300] flex max-h-[800px] w-full sm:max-w-[900px] flex-col bg-zinc-950 px-8">
+            <DialogContent className="z-[300] flex max-h-[500px] w-full sm:max-w-[500px] flex-col bg-zinc-950 px-6">
               <DialogTitle>Crop</DialogTitle>
 
               <div className="flex gap-4">

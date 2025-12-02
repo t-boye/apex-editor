@@ -121,12 +121,12 @@ export const ProjectManager = ({
     if (isFileSystemSupported && window.showSaveFilePicker) {
       try {
         const handle = await window.showSaveFilePicker({
-          suggestedName: `${newProjectName || "project"}.apexproj`,
+          suggestedName: `${newProjectName || "project"}.apex`,
           types: [
             {
               description: "Apex Editor Project",
               accept: {
-                "application/json": [".apexproj", ".json"]
+                "application/json": [".apex", ".json"]
               }
             }
           ]
@@ -143,12 +143,12 @@ export const ProjectManager = ({
         if (err.name !== "AbortError") {
           console.error("Error saving file:", err);
           // Fallback to download
-          downloadFile(json, `${newProjectName || "project"}.apexproj`);
+          downloadFile(json, `${newProjectName || "project"}.apex`);
         }
       }
     } else {
       // Fallback for browsers without File System Access API
-      downloadFile(json, `${newProjectName || "project"}.apexproj`);
+      downloadFile(json, `${newProjectName || "project"}.apex`);
       setSaveDialogOpen(false);
     }
   };
@@ -187,7 +187,7 @@ export const ProjectManager = ({
             {
               description: "Apex Editor Project",
               accept: {
-                "application/json": [".apexproj", ".json"]
+                "application/json": [".apex", ".json"]
               }
             }
           ],
@@ -219,7 +219,7 @@ export const ProjectManager = ({
   const openFileInput = () => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".apexproj,.json";
+    input.accept = ".apex,.json";
     input.onchange = async (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (file) {
@@ -268,7 +268,7 @@ export const ProjectManager = ({
         data: project.data
       };
       const json = JSON.stringify(projectData, null, 2);
-      downloadFile(json, `${project.name}.apexproj`);
+      downloadFile(json, `${project.name}.apex`);
     }
   };
 
@@ -397,7 +397,7 @@ export const ProjectManager = ({
               </div>
               <p className="text-xs text-muted-foreground mt-2">
                 {saveLocation === "file"
-                  ? "A file picker will open to choose where to save your project file (.apexproj)"
+                  ? "A file picker will open to choose where to save your project file (.apex)"
                   : "Project will be stored in your browser's local storage for quick access"
                 }
               </p>
@@ -417,7 +417,7 @@ export const ProjectManager = ({
             </Button>
             <Button
               onClick={saveLocation === "file" ? handleSaveToFile : handleSaveToBrowser}
-              className="bg-gradient-to-r from-violet-600 to-pink-600"
+              className="bg-violet-600"
             >
               <Save className="w-4 h-4 mr-2" />
               {saveLocation === "file" ? "Choose Location & Save" : "Save to Browser"}
@@ -463,7 +463,7 @@ export const ProjectManager = ({
                     `}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 bg-gradient-to-br from-violet-500/20 to-pink-500/20 rounded-lg flex items-center justify-center">
+                      <div className="w-12 h-12 bg-violet-500/20 rounded-lg flex items-center justify-center">
                         <Film className="w-6 h-6 text-violet-400" />
                       </div>
                       <div>

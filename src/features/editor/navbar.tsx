@@ -17,7 +17,10 @@ import {
   Check,
   Link2,
   Mail,
-  Twitter
+  Twitter,
+  Minus,
+  Square,
+  X
 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 
@@ -89,26 +92,42 @@ export default function Navbar({
     setTitle(e.target.value);
   };
 
+  // Check if running in Electron
+  const isElectron = typeof window !== "undefined" && (window as any).electronAPI?.isElectron;
+
+  const handleMinimize = () => {
+    if (isElectron) (window as any).electronAPI.minimizeWindow();
+  };
+
+  const handleMaximize = () => {
+    if (isElectron) (window as any).electronAPI.maximizeWindow();
+  };
+
+  const handleClose = () => {
+    if (isElectron) (window as any).electronAPI.closeWindow();
+  };
+
   return (
     <div
       style={{
         display: "grid",
-        gridTemplateColumns: isLargeScreen ? "320px 1fr 320px" : "1fr 1fr 1fr"
-      }}
-      className="bg-gradient-to-r from-background via-background to-background pointer-events-none flex h-12 items-center border-b border-border/50 px-3 backdrop-blur-sm"
+        gridTemplateColumns: isLargeScreen ? "320px 1fr 320px" : "1fr 1fr 1fr",
+        WebkitAppRegion: isElectron ? "drag" : undefined
+      } as React.CSSProperties}
+      className="bg-background flex h-12 items-center border-b border-border/50 px-3"
     >
       <DownloadProgressModal />
 
-      <div className="flex items-center gap-2">
-        <div className="pointer-events-auto flex h-11 items-center justify-center gap-2 rounded-lg px-2 text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
+      <div className="flex items-center gap-2" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}>
+        <div className="flex h-11 items-center justify-center gap-2 rounded-lg px-2 text-zinc-200 hover:bg-white/5 transition-colors cursor-pointer">
           <img src="/logo/logo.png" alt="Logo" className="h-7 w-7 object-contain" />
-          <span className="hidden md:block text-sm font-bold bg-gradient-to-r from-violet-400 via-purple-400 to-pink-400 bg-clip-text text-transparent tracking-wide">
+          <span className="hidden md:block text-sm font-bold text-violet-400 tracking-wide">
             Apex Editor
           </span>
         </div>
 
         {/* Project Manager */}
-        <div className="pointer-events-auto">
+        <div>
           <ProjectManager
             onSave={() => stateManager.toJSON()}
             onLoad={(data) => {
@@ -123,7 +142,7 @@ export default function Navbar({
           />
         </div>
 
-        <div className="pointer-events-auto flex h-9 items-center gap-0.5 rounded-lg bg-white/5 px-1">
+        <div className="flex h-9 items-center gap-0.5 rounded-lg bg-white/5 px-1">
           <Button
             onClick={handleUndo}
             className="text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all"
@@ -162,8 +181,8 @@ export default function Navbar({
         )}
       </div>
 
-      <div className="flex h-11 items-center justify-end gap-2">
-        <div className="pointer-events-auto flex h-10 items-center gap-1 rounded-lg px-2">
+      <div className="flex h-11 items-center justify-end gap-2" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}>
+        <div className="flex h-10 items-center gap-1 rounded-lg px-2">
           {/* Panel Toggle */}
           <PanelToolbar />
 
@@ -175,6 +194,33 @@ export default function Navbar({
           <SharePopover projectName={title} />
           <DownloadPopover stateManager={stateManager} />
         </div>
+
+        {/* Window Controls - Only show in Electron */}
+        {isElectron && (
+          <div className="flex items-center ml-2">
+            <button
+              onClick={handleMinimize}
+              className="w-10 h-8 flex items-center justify-center hover:bg-white/10 transition-colors"
+              title="Minimize"
+            >
+              <Minus className="w-4 h-4 text-zinc-400" />
+            </button>
+            <button
+              onClick={handleMaximize}
+              className="w-10 h-8 flex items-center justify-center hover:bg-white/10 transition-colors"
+              title="Maximize"
+            >
+              <Square className="w-3.5 h-3.5 text-zinc-400" />
+            </button>
+            <button
+              onClick={handleClose}
+              className="w-10 h-8 flex items-center justify-center hover:bg-red-500 transition-colors"
+              title="Close"
+            >
+              <X className="w-4 h-4 text-zinc-400" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -332,7 +378,7 @@ const DownloadPopover = ({ stateManager }: { stateManager: StateManager }) => {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          className="flex h-8 gap-1.5 bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-500 hover:to-pink-500 text-white border-0 shadow-lg shadow-violet-500/20 transition-all"
+          className="flex h-8 gap-1.5 bg-violet-600 hover:bg-violet-500 text-white border-0 transition-all"
           size={isMediumScreen ? "sm" : "icon"}
         >
           <Download width={16} />
@@ -398,7 +444,7 @@ const DownloadPopover = ({ stateManager }: { stateManager: StateManager }) => {
 
         <Button
           onClick={handleExport}
-          className="w-full bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-500 hover:to-pink-500 text-white border-0 shadow-md transition-all mt-2"
+          className="w-full bg-violet-600 hover:bg-violet-500 text-white border-0 transition-all mt-2"
         >
           Export {exportType.toUpperCase()}
         </Button>

@@ -1,0 +1,88 @@
+appId: com.apexeditor.app
+productName: Apex Editor
+copyright: Copyright © 2024 Apex Editor
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - "electron/**/*"
+  - ".next/standalone/**/*"
+  - ".next/static/**/*"
+  - "public/**/*"
+  - "build/**/*"
+  - "package.json"
+
+extraResources:
+  - from: ".next/static"
+    to: ".next/static"
+  - from: "public"
+    to: "public"
+  - from: "build/icons"
+    to: "build/icons"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icons/icon.ico
+  artifactName: "${productName}-Setup-${version}.${ext}"
+  fileAssociations:
+    - ext: apex
+      name: Apex Editor Project
+      description: Apex Editor Project File
+      icon: build/icons/icon.ico
+      role: Editor
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  installerIcon: build/icons/icon.ico
+  uninstallerIcon: build/icons/icon.ico
+  installerHeaderIcon: build/icons/icon.ico
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Apex Editor
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+  icon: build/icons/icon.icns
+  category: public.app-category.video
+  artifactName: "${productName}-${version}-${arch}.${ext}"
+  fileAssociations:
+    - ext: apex
+      name: Apex Editor Project
+      description: Apex Editor Project File
+      icon: build/icons/icon.icns
+      role: Editor
+
+dmg:
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: build/icons
+  category: AudioVideo
+  artifactName: "${productName}-${version}.${ext}"
+
+publish:
+  provider: github
+  releaseType: release

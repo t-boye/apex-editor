@@ -54,7 +54,7 @@ const ActiveControlItem = ({
   if (!trackItem) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-muted-foreground h-[calc(100vh-58px)] p-6">
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-500/10 to-pink-500/10 flex items-center justify-center border border-violet-500/20">
+        <div className="w-16 h-16 rounded-2xl bg-violet-500/10 flex items-center justify-center border border-violet-500/20">
           <LassoSelect className="w-8 h-8 text-violet-400" />
         </div>
         <div className="text-center">
