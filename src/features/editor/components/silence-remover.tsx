@@ -20,16 +20,24 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
-import { Scissors, Wand2, Loader2, Volume2, VolumeX } from "lucide-react";
+import { Scissors, Wand2, Loader2, Volume2, VolumeX, AlertCircle, Link2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { dispatch } from "@designcombo/events";
-import { ACTIVE_SPLIT, LAYER_DELETE } from "@designcombo/state";
+import { ADD_ITEMS, LAYER_DELETE, ADD_TEXT } from "@designcombo/state";
+import { generateId } from "@designcombo/timeline";
 import useStore from "../store/use-store";
 import { Progress } from "@/components/ui/progress";
+import { ITrackItem, IAudio, IVideo } from "@designcombo/types";
 
 interface SilenceRegion {
-  start: number;
-  end: number;
-  duration: number;
+  start: number; // in seconds
+  end: number; // in seconds
+  duration: number; // in seconds
+}
+
+interface NonSilentRegion {
+  start: number; // in seconds (relative to source media)
+  end: number; // in seconds (relative to source media)
 }
 
 interface SilenceRemoverProps {
@@ -42,22 +50,119 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [silenceRegions, setSilenceRegions] = useState<SilenceRegion[]>([]);
+  const [audioDuration, setAudioDuration] = useState(0);
+  const [error, setError] = useState<string | null>(null);
 
   // Settings
   const [silenceThreshold, setSilenceThreshold] = useState(-40); // dB
   const [minSilenceDuration, setMinSilenceDuration] = useState(0.5); // seconds
   const [paddingBefore, setPaddingBefore] = useState(0.1); // seconds
   const [paddingAfter, setPaddingAfter] = useState(0.1); // seconds
-  const [mode, setMode] = useState<"remove" | "mark">("mark");
+  const [mode, setMode] = useState<"remove" | "mark">("remove");
+  const [syncLinkedTracks, setSyncLinkedTracks] = useState(true); // Sync cuts with overlapping video/audio
 
-  const { activeIds, trackItemsMap } = useStore();
+  const { activeIds, trackItemsMap, size } = useStore();
 
-  const analyzeAudio = useCallback(async (url: string): Promise<SilenceRegion[]> => {
+  // Find overlapping track items (video/audio that overlap with the selected item)
+  const getLinkedTrackItems = useCallback((sourceItem: ITrackItem) => {
+    const linkedItems: ITrackItem[] = [];
+    const sourceStart = sourceItem.display.from;
+    const sourceEnd = sourceItem.display.to;
+
+    Object.values(trackItemsMap).forEach((item) => {
+      if (item.id === sourceItem.id) return; // Skip the source item itself
+
+      // Only link video and audio items
+      if (item.type !== "video" && item.type !== "audio") return;
+
+      // Check for significant overlap (at least 50% overlap)
+      const itemStart = item.display.from;
+      const itemEnd = item.display.to;
+
+      const overlapStart = Math.max(sourceStart, itemStart);
+      const overlapEnd = Math.min(sourceEnd, itemEnd);
+      const overlapDuration = overlapEnd - overlapStart;
+
+      if (overlapDuration <= 0) return; // No overlap
+
+      const sourceDuration = sourceEnd - sourceStart;
+      const itemDuration = itemEnd - itemStart;
+      const overlapPercentage = Math.max(
+        overlapDuration / sourceDuration,
+        overlapDuration / itemDuration
+      );
+
+      // Consider items linked if they overlap by at least 80%
+      if (overlapPercentage >= 0.8) {
+        linkedItems.push(item as ITrackItem);
+      }
+    });
+
+    return linkedItems;
+  }, [trackItemsMap]);
+
+  // Get the selected track item
+  const getSelectedTrackItem = useCallback(() => {
+    const selectedId = trackItemId || activeIds[0];
+    if (!selectedId) return null;
+
+    const trackItem = trackItemsMap[selectedId];
+    if (!trackItem) return null;
+
+    // Only allow audio and video items
+    if (trackItem.type !== "audio" && trackItem.type !== "video") {
+      return null;
+    }
+
+    return trackItem as ITrackItem & (IAudio | IVideo);
+  }, [trackItemId, activeIds, trackItemsMap]);
+
+  // Calculate non-silent regions from silent regions
+  const getNonSilentRegions = useCallback((
+    silentRegions: SilenceRegion[],
+    totalDuration: number
+  ): NonSilentRegion[] => {
+    if (silentRegions.length === 0) {
+      return [{ start: 0, end: totalDuration }];
+    }
+
+    const nonSilent: NonSilentRegion[] = [];
+    let currentPos = 0;
+
+    // Sort silence regions by start time
+    const sorted = [...silentRegions].sort((a, b) => a.start - b.start);
+
+    for (const region of sorted) {
+      // Add non-silent region before this silent region
+      if (region.start > currentPos) {
+        nonSilent.push({
+          start: currentPos,
+          end: region.start
+        });
+      }
+      currentPos = region.end;
+    }
+
+    // Add remaining non-silent region after last silent region
+    if (currentPos < totalDuration) {
+      nonSilent.push({
+        start: currentPos,
+        end: totalDuration
+      });
+    }
+
+    return nonSilent;
+  }, []);
+
+  const analyzeAudio = useCallback(async (url: string): Promise<{ regions: SilenceRegion[], duration: number }> => {
     return new Promise((resolve, reject) => {
       const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
 
       fetch(url)
-        .then((response) => response.arrayBuffer())
+        .then((response) => {
+          if (!response.ok) throw new Error("Failed to fetch audio");
+          return response.arrayBuffer();
+        })
         .then((arrayBuffer) => audioContext.decodeAudioData(arrayBuffer))
         .then((audioBuffer) => {
           const channelData = audioBuffer.getChannelData(0);
@@ -70,7 +175,7 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
           // Analyze audio in chunks
           const chunkSize = Math.floor(sampleRate * 0.05); // 50ms chunks
           let silenceStart: number | null = null;
-          let totalChunks = Math.ceil(channelData.length / chunkSize);
+          const totalChunks = Math.ceil(channelData.length / chunkSize);
 
           for (let i = 0; i < channelData.length; i += chunkSize) {
             const chunkIndex = Math.floor(i / chunkSize);
@@ -96,11 +201,17 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
               if (silenceStart !== null) {
                 const duration = currentTime - silenceStart;
                 if (duration >= minSilenceDuration) {
-                  regions.push({
-                    start: Math.max(0, silenceStart - paddingBefore),
-                    end: currentTime + paddingAfter,
-                    duration
-                  });
+                  // Apply padding - shrink the silence region
+                  const adjustedStart = silenceStart + paddingAfter;
+                  const adjustedEnd = currentTime - paddingBefore;
+
+                  if (adjustedEnd > adjustedStart) {
+                    regions.push({
+                      start: adjustedStart,
+                      end: adjustedEnd,
+                      duration: adjustedEnd - adjustedStart
+                    });
+                  }
                 }
                 silenceStart = null;
               }
@@ -111,44 +222,53 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
           if (silenceStart !== null) {
             const duration = audioBuffer.duration - silenceStart;
             if (duration >= minSilenceDuration) {
-              regions.push({
-                start: Math.max(0, silenceStart - paddingBefore),
-                end: audioBuffer.duration,
-                duration
-              });
+              const adjustedStart = silenceStart + paddingAfter;
+              const adjustedEnd = audioBuffer.duration;
+
+              if (adjustedEnd > adjustedStart) {
+                regions.push({
+                  start: adjustedStart,
+                  end: adjustedEnd,
+                  duration: adjustedEnd - adjustedStart
+                });
+              }
             }
           }
 
           audioContext.close();
-          resolve(regions);
+          resolve({ regions, duration: audioBuffer.duration });
         })
         .catch(reject);
     });
   }, [silenceThreshold, minSilenceDuration, paddingBefore, paddingAfter]);
 
   const handleAnalyze = async () => {
-    if (!audioUrl) {
-      // Try to get audio from selected track item
-      const selectedId = activeIds[0];
-      if (!selectedId) return;
+    setError(null);
+    const trackItem = getSelectedTrackItem();
 
-      const trackItem = trackItemsMap[selectedId];
-      if (!trackItem || (trackItem.type !== "audio" && trackItem.type !== "video")) {
-        return;
-      }
+    if (!trackItem && !audioUrl) {
+      setError("Please select an audio or video track item first");
+      return;
     }
 
     setIsProcessing(true);
     setProgress(0);
+    setSilenceRegions([]);
 
     try {
-      const url = audioUrl || trackItemsMap[activeIds[0]]?.details?.src;
+      const url = audioUrl || trackItem?.details?.src;
       if (!url) throw new Error("No audio source found");
 
-      const regions = await analyzeAudio(url);
-      setSilenceRegions(regions);
+      const result = await analyzeAudio(url);
+      setSilenceRegions(result.regions);
+      setAudioDuration(result.duration);
+
+      if (result.regions.length === 0) {
+        setError("No significant silence detected with current settings");
+      }
     } catch (error) {
       console.error("Error analyzing audio:", error);
+      setError("Failed to analyze audio. Make sure the file is accessible.");
     } finally {
       setIsProcessing(false);
       setProgress(100);
@@ -158,31 +278,155 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
   const handleApply = () => {
     if (silenceRegions.length === 0) return;
 
-    if (mode === "mark") {
-      // Just mark the regions (could add markers/labels)
-      console.log("Marking silence regions:", silenceRegions);
-      // Implementation would add visual markers on timeline
-    } else {
-      // Split and remove silence regions
-      // This would need to integrate with the timeline state
-      silenceRegions.forEach((region, index) => {
-        setTimeout(() => {
-          // Split at start
-          dispatch(ACTIVE_SPLIT, {
-            payload: {},
-            options: { time: region.start * 1000 }
-          });
-          // Split at end and delete
-          setTimeout(() => {
-            dispatch(ACTIVE_SPLIT, {
-              payload: {},
-              options: { time: region.end * 1000 }
-            });
-          }, 100);
-        }, index * 200);
-      });
+    const trackItem = getSelectedTrackItem();
+    if (!trackItem) {
+      setError("No track item selected");
+      return;
     }
 
+    if (mode === "mark") {
+      // Add visual text markers for each silence region on the timeline
+      const markers = silenceRegions.map((region, index) => {
+        const displayFrom = trackItem.display.from + (region.start * 1000);
+        const displayTo = trackItem.display.from + (region.end * 1000);
+
+        return {
+          id: generateId(),
+          type: "text",
+          name: `Silence ${index + 1}`,
+          display: {
+            from: displayFrom,
+            to: displayTo
+          },
+          details: {
+            text: `🔇 Silence ${index + 1}`,
+            fontSize: 24,
+            fontFamily: "Arial",
+            color: "#ff6b6b",
+            backgroundColor: "rgba(255, 107, 107, 0.2)",
+            top: 50,
+            left: size.width / 2 - 100,
+            width: 200,
+            height: 40,
+            opacity: 80
+          }
+        };
+      });
+
+      // Add markers as text items
+      dispatch(ADD_ITEMS, {
+        payload: {
+          trackItems: markers,
+          tracks: [{
+            id: generateId(),
+            items: markers.map(m => m.id),
+            type: "text"
+          }]
+        }
+      });
+
+      setOpen(false);
+      return;
+    }
+
+    // Remove mode: Create new clips for non-silent regions
+    const nonSilentRegions = getNonSilentRegions(silenceRegions, audioDuration);
+
+    if (nonSilentRegions.length === 0) {
+      setError("No content would remain after removing silence");
+      return;
+    }
+
+    // Get linked tracks (video/audio that overlap with the selected item)
+    const linkedItems = syncLinkedTracks ? getLinkedTrackItems(trackItem) : [];
+    const allItemsToProcess = [trackItem, ...linkedItems];
+    const allItemIdsToDelete = allItemsToProcess.map(item => item.id);
+
+    // Calculate the original item's trim offset (where in the source media it starts)
+    const originalDisplayFrom = trackItem.display.from; // in ms
+
+    // Create new track items for each item being processed
+    const allNewTrackItems: any[] = [];
+    const tracksByType: Record<string, { id: string; items: string[]; type: string }> = {};
+
+    allItemsToProcess.forEach((itemToProcess) => {
+      const itemTrimFrom = itemToProcess.trim?.from || 0; // in ms
+      const itemDisplayFrom = itemToProcess.display.from; // in ms
+
+      // Calculate offset between this item and the main track item
+      const displayOffset = itemDisplayFrom - originalDisplayFrom;
+
+      let timelinePosition = originalDisplayFrom;
+
+      nonSilentRegions.forEach((region, index) => {
+        const regionDurationMs = (region.end - region.start) * 1000;
+
+        // Calculate trim positions in the source media
+        // Adjust for any offset if the linked item starts at a different time
+        const regionStartMs = region.start * 1000;
+        const regionEndMs = region.end * 1000;
+
+        // For linked items, we need to calculate what portion of THEIR media corresponds to this region
+        const trimFrom = itemTrimFrom + regionStartMs + displayOffset;
+        const trimTo = itemTrimFrom + regionEndMs + displayOffset;
+
+        const newItem = {
+          ...itemToProcess,
+          id: generateId(),
+          name: `${itemToProcess.name || itemToProcess.type} (${index + 1})`,
+          display: {
+            from: timelinePosition,
+            to: timelinePosition + regionDurationMs
+          },
+          trim: {
+            from: Math.max(0, trimFrom),
+            to: trimTo
+          }
+        };
+
+        allNewTrackItems.push(newItem);
+
+        // Group items by type for proper track creation
+        if (!tracksByType[itemToProcess.type]) {
+          tracksByType[itemToProcess.type] = {
+            id: generateId(),
+            items: [],
+            type: itemToProcess.type
+          };
+        }
+        tracksByType[itemToProcess.type].items.push(newItem.id);
+
+        // Only update timeline position once (based on main track item)
+        if (itemToProcess.id === trackItem.id) {
+          timelinePosition += regionDurationMs;
+        }
+      });
+
+      // Update timelinePosition for next iteration based on regions
+      timelinePosition = originalDisplayFrom;
+      nonSilentRegions.forEach((region) => {
+        timelinePosition += (region.end - region.start) * 1000;
+      });
+    });
+
+    // Delete all original track items (main + linked)
+    dispatch(LAYER_DELETE, {
+      payload: {
+        trackItemIds: allItemIdsToDelete
+      }
+    });
+
+    // Add all new track items
+    dispatch(ADD_ITEMS, {
+      payload: {
+        trackItems: allNewTrackItems,
+        tracks: Object.values(tracksByType)
+      }
+    });
+
+    // Reset state and close
+    setSilenceRegions([]);
+    setAudioDuration(0);
     setOpen(false);
   };
 
@@ -219,6 +463,31 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
         </DialogHeader>
 
         <div className="space-y-6 py-4">
+          {/* Selected Track Info */}
+          {getSelectedTrackItem() ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 p-2 bg-violet-500/10 border border-violet-500/20 rounded-lg text-sm">
+                <div className="w-2 h-2 rounded-full bg-violet-400" />
+                <span className="text-violet-300">
+                  Selected: {getSelectedTrackItem()?.name || getSelectedTrackItem()?.type}
+                </span>
+              </div>
+              {/* Show linked tracks info */}
+              {syncLinkedTracks && mode === "remove" && getLinkedTrackItems(getSelectedTrackItem()!).length > 0 && (
+                <div className="flex items-center gap-2 p-2 bg-blue-500/10 border border-blue-500/20 rounded-lg text-xs text-blue-300">
+                  <Link2 className="w-3 h-3" />
+                  <span>
+                    Will also cut: {getLinkedTrackItems(getSelectedTrackItem()!).map(item => item.name || item.type).join(", ")}
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-sm text-yellow-400">
+              <AlertCircle className="w-4 h-4" />
+              <span>Select an audio or video clip on the timeline first</span>
+            </div>
+          )}
           {/* Silence Threshold */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -305,6 +574,25 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
             </Select>
           </div>
 
+          {/* Sync Linked Tracks - Only show in remove mode */}
+          {mode === "remove" && (
+            <div className="flex items-center justify-between p-3 bg-background/50 rounded-lg">
+              <div className="flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-violet-400" />
+                <div>
+                  <Label className="text-sm">Sync linked video/audio</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Cut overlapping tracks at the same points
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={syncLinkedTracks}
+                onCheckedChange={setSyncLinkedTracks}
+              />
+            </div>
+          )}
+
           {/* Analysis Progress */}
           {isProcessing && (
             <div className="space-y-2">
@@ -313,6 +601,14 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
                 <span>{progress}%</span>
               </div>
               <Progress value={progress} className="h-2" />
+            </div>
+          )}
+
+          {/* Error Message */}
+          {error && !isProcessing && (
+            <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-400">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{error}</span>
             </div>
           )}
 
@@ -345,15 +641,15 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="flex-col sm:flex-row gap-2">
           <Button variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>
           {silenceRegions.length === 0 ? (
             <Button
               onClick={handleAnalyze}
-              disabled={isProcessing}
-              className="bg-violet-600"
+              disabled={isProcessing || !getSelectedTrackItem()}
+              className="bg-violet-600 hover:bg-violet-500 disabled:opacity-50"
             >
               {isProcessing ? (
                 <>
@@ -368,13 +664,24 @@ export const SilenceRemover = ({ audioUrl, trackItemId }: SilenceRemoverProps) =
               )}
             </Button>
           ) : (
-            <Button
-              onClick={handleApply}
-              className="bg-violet-600"
-            >
-              <Scissors className="w-4 h-4 mr-2" />
-              Apply {mode === "remove" ? "Cuts" : "Markers"}
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSilenceRegions([]);
+                  setError(null);
+                }}
+              >
+                Re-analyze
+              </Button>
+              <Button
+                onClick={handleApply}
+                className="bg-violet-600 hover:bg-violet-500"
+              >
+                <Scissors className="w-4 h-4 mr-2" />
+                Apply {mode === "remove" ? "Cuts" : "Markers"}
+              </Button>
+            </div>
           )}
         </DialogFooter>
       </DialogContent>
