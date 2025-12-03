@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, ChevronDown, Pause, Play } from "lucide-react";
+import { Loader2, ChevronDown, Pause, Play, Mic, Settings2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Slider } from "@/components/ui/slider";
 import {
   Popover,
   PopoverContent,
@@ -16,11 +17,19 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger
+} from "@/components/ui/collapsible";
 
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Voice, VoiceFilters } from "../interfaces/editor";
+import { dispatch } from "@designcombo/events";
+import { ADD_AUDIO } from "@designcombo/state";
+import { generateId } from "@designcombo/timeline";
 
 export const AiVoice = () => {
   const [text, setText] = useState("");
@@ -186,6 +195,37 @@ export const AiVoice = () => {
     fetchVoices(queryParams);
   };
 
+  const addAudioToTimeline = (audioUrl: string, duration: number, name: string) => {
+    const audioId = generateId();
+
+    dispatch(ADD_AUDIO, {
+      payload: {
+        id: audioId,
+        type: "audio",
+        name: name,
+        display: {
+          from: 0,
+          to: duration
+        },
+        trim: {
+          from: 0,
+          to: duration
+        },
+        details: {
+          src: audioUrl,
+          volume: 100
+        },
+        metadata: {
+          generatedBy: "ai-voice",
+          voiceId: selectedVoice?.id,
+          text: text.substring(0, 100)
+        }
+      }
+    });
+
+    toast.success("Audio added to timeline!");
+  };
+
   const handleGenerate = async () => {
     if (!text.trim() || !selectedVoice) return;
 
@@ -201,7 +241,7 @@ export const AiVoice = () => {
         body: JSON.stringify({
           text: text.trim(),
           voiceId: selectedVoice.id,
-          folder: "ai-voice-generations" // Optional folder for organization
+          provider: "auto"
         })
       });
 
@@ -212,19 +252,27 @@ export const AiVoice = () => {
 
       const data = await response.json();
 
-      // Handle successful generation
-      // You can add logic here to handle the generated audio
-      // For example, add it to the timeline, play it, etc.
-      if (data.agent?.url) {
-        console.log("Generated audio URL:", data.agent.url);
-        console.log("Audio duration:", data.agent.duration);
+      if (data.success && data.audioUrl) {
+        // Add the generated audio to the timeline
+        const voiceName = selectedVoice.name.split("-")[0].trim();
+        addAudioToTimeline(
+          data.audioUrl,
+          data.duration || 5000,
+          `AI Voice - ${voiceName}`
+        );
 
-        toast.success("Voice generated successfully!");
+        // Clear the text after successful generation
+        setText("");
+      } else if (data.provider === "local") {
+        // For local provider without audio URL, use browser TTS
+        toast.info("Using browser text-to-speech. Audio will play directly.");
 
-        // TODO: Add the generated audio to the editor timeline
-        // This would typically involve calling a store action or context function
+        // Use browser's speech synthesis
+        const synth = window.speechSynthesis;
+        const utterance = new SpeechSynthesisUtterance(text);
+        synth.speak(utterance);
       } else {
-        toast.error("Voice generation completed but no audio URL received");
+        toast.error("Voice generation completed but no audio received");
       }
     } catch (error) {
       console.error("Error generating voice:", error);

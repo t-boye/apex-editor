@@ -13,6 +13,32 @@ import { Moveable } from "@interactify/toolkit";
 import { PlayerRef } from "@remotion/player";
 import { create } from "zustand";
 
+export type AspectRatioType = "16:9" | "9:16" | "4:3" | "1:1" | "21:9" | "custom";
+export type FPSType = 24 | 25 | 30 | 50 | 60 | 120;
+export type ColorSpaceType = "sRGB" | "Rec709" | "Rec2020";
+
+export interface IProjectSettings {
+  resolution: ISize;
+  fps: FPSType;
+  aspectRatio: AspectRatioType;
+  colorSpace: ColorSpaceType;
+  bitDepth: 8 | 10;
+  name: string;
+}
+
+export const RESOLUTION_PRESETS: { label: string; width: number; height: number; aspectRatio: AspectRatioType }[] = [
+  { label: "4K UHD", width: 3840, height: 2160, aspectRatio: "16:9" },
+  { label: "1080p HD", width: 1920, height: 1080, aspectRatio: "16:9" },
+  { label: "720p HD", width: 1280, height: 720, aspectRatio: "16:9" },
+  { label: "480p SD", width: 854, height: 480, aspectRatio: "16:9" },
+  { label: "Instagram Portrait", width: 1080, height: 1920, aspectRatio: "9:16" },
+  { label: "Instagram Square", width: 1080, height: 1080, aspectRatio: "1:1" },
+  { label: "TikTok/Reels", width: 1080, height: 1920, aspectRatio: "9:16" },
+  { label: "YouTube Shorts", width: 1080, height: 1920, aspectRatio: "9:16" },
+  { label: "Ultrawide", width: 2560, height: 1080, aspectRatio: "21:9" },
+  { label: "4:3 Standard", width: 1440, height: 1080, aspectRatio: "4:3" },
+];
+
 interface ITimelineStore {
   duration: number;
   fps: number;
@@ -45,6 +71,13 @@ interface ITimelineStore {
   };
   viewTimeline: boolean;
   setViewTimeline: (viewTimeline: boolean) => void;
+
+  // Project settings
+  projectSettings: IProjectSettings;
+  setProjectSettings: (settings: Partial<IProjectSettings>) => void;
+  setResolution: (width: number, height: number) => void;
+  setFPS: (fps: FPSType) => void;
+  setAspectRatio: (aspectRatio: AspectRatioType) => void;
 }
 
 const useStore = create<ITimelineStore>((set) => ({
@@ -105,7 +138,41 @@ const useStore = create<ITimelineStore>((set) => ({
   },
   setPlayerRef: (playerRef: React.RefObject<PlayerRef> | null) =>
     set({ playerRef }),
-  setSceneMoveableRef: (ref) => set({ sceneMoveableRef: ref })
+  setSceneMoveableRef: (ref) => set({ sceneMoveableRef: ref }),
+
+  // Project settings
+  projectSettings: {
+    resolution: { width: 1920, height: 1080 },
+    fps: 30,
+    aspectRatio: "16:9",
+    colorSpace: "sRGB",
+    bitDepth: 8,
+    name: "Untitled Project"
+  },
+  setProjectSettings: (settings) =>
+    set((state) => ({
+      projectSettings: { ...state.projectSettings, ...settings },
+      // Also update size and fps for backward compatibility
+      ...(settings.resolution && { size: settings.resolution }),
+      ...(settings.fps && { fps: settings.fps })
+    })),
+  setResolution: (width, height) =>
+    set((state) => ({
+      size: { width, height },
+      projectSettings: {
+        ...state.projectSettings,
+        resolution: { width, height }
+      }
+    })),
+  setFPS: (fps) =>
+    set((state) => ({
+      fps,
+      projectSettings: { ...state.projectSettings, fps }
+    })),
+  setAspectRatio: (aspectRatio) =>
+    set((state) => ({
+      projectSettings: { ...state.projectSettings, aspectRatio }
+    }))
 }));
 
 export default useStore;

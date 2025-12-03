@@ -6,7 +6,7 @@ import Opacity from "./common/opacity";
 import Rounded from "./common/radius";
 import AspectRatio from "./common/aspect-ratio";
 import { Button } from "@/components/ui/button";
-import { Crop } from "lucide-react";
+import { Crop, Palette } from "lucide-react";
 import Volume from "./common/volume";
 import React, { useEffect, useState } from "react";
 import { dispatch } from "@designcombo/events";
@@ -15,6 +15,7 @@ import Speed from "./common/speed";
 import useLayoutStore from "../store/use-layout-store";
 import { Label } from "@/components/ui/label";
 import { Animations } from "./common/animations";
+import ColorGrading from "./color-grading";
 
 const BasicVideo = ({
   trackItem,
@@ -249,6 +250,33 @@ const BasicVideo = ({
           }
           label="Shadow"
         />
+      )
+    },
+    {
+      key: "color-grading",
+      component: (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <Label className="font-sans text-xs font-semibold text-primary flex items-center gap-2">
+              <Palette size={14} />
+              Color Grading
+            </Label>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => {
+                useLayoutStore.getState().setFloatingControl("color-grading");
+                useLayoutStore.getState().setTrackItem(trackItem);
+              }}
+            >
+              Open Panel
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Professional color correction with wheels, curves, and HSL controls.
+          </p>
+        </div>
       )
     }
   ];

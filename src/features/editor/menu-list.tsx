@@ -61,6 +61,12 @@ const MENU_ITEMS = [
     icon: Icons.volume,
     label: "AI Voice",
     ariaLabel: "Generate AI voice from text"
+  },
+  {
+    id: "multicam",
+    icon: Icons.multicam,
+    label: "Multi-Cam",
+    ariaLabel: "Multi-camera editing"
   }
 ] as const;
 

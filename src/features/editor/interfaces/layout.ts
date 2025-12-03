@@ -12,7 +12,10 @@ export type IMenuItem =
   | "captions"
   | "voiceOver"
   | "elements"
-  | "ai-voice";
+  | "ai-voice"
+  | "ai-features"
+  | "project-settings"
+  | "multicam";
 export interface ILayoutState {
   cropTarget: ITrackItem | null;
   trackItem: ITrackItem | null;

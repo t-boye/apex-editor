@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   AudioLinesIcon,
   BookOpen,
+  Camera,
   CaptionsIcon,
   Check,
   ChevronLeft,
@@ -388,6 +389,7 @@ export const Icons = {
     </svg>
   ),
   zap: ZapIcon,
+  multicam: Camera,
   transition: (props: LucideProps) => (
     <svg
       viewBox="0 0 24 24"

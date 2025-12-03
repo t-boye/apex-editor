@@ -10,6 +10,8 @@ import { VoiceOver } from "./voice-over";
 import { useIsLargeScreen } from "@/hooks/use-media-query";
 import { Uploads } from "./uploads";
 import { AiVoice } from "./ai-voice";
+import Templates from "./templates";
+import Multicam from "./multicam";
 
 const ActiveMenuItem = () => {
   const { activeMenuItem } = useLayoutStore();
@@ -50,6 +52,14 @@ const ActiveMenuItem = () => {
 
   if (activeMenuItem === "ai-voice") {
     return <AiVoice />;
+  }
+
+  if (activeMenuItem === "templates") {
+    return <Templates />;
+  }
+
+  if (activeMenuItem === "multicam") {
+    return <Multicam />;
   }
 
   return null;
