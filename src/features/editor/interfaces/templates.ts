@@ -1,5 +1,3 @@
-import { ITrackItem } from "@designcombo/types";
-
 export type TemplateCategory =
   | "intro"
   | "outro"
@@ -36,6 +34,15 @@ export interface ITemplateAnimation {
   easing?: string;
 }
 
+// Simplified track item type for templates (expanded at runtime)
+export interface ITemplateTrackItem {
+  id: string;
+  type: string;
+  name: string;
+  display: { from: number; to: number };
+  details: Record<string, any>;
+}
+
 export interface ITemplate {
   id: string;
   name: string;
@@ -44,7 +51,7 @@ export interface ITemplate {
   thumbnail: string;
   previewUrl?: string;
   duration: number; // in milliseconds
-  trackItems: Partial<ITrackItem>[];
+  trackItems: ITemplateTrackItem[];
   customizableFields: ICustomizableField[];
   animations?: ITemplateAnimation[];
   tags?: string[];

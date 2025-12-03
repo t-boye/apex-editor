@@ -1,7 +1,15 @@
 import { useState, useEffect } from "react";
 
 export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(false);
+  // Initialize with actual value if window is available (client-side)
+  const getMatches = (query: string): boolean => {
+    if (typeof window !== "undefined") {
+      return window.matchMedia(query).matches;
+    }
+    return true; // Default to true (desktop) for SSR
+  };
+
+  const [matches, setMatches] = useState(() => getMatches(query));
 
   useEffect(() => {
     const media = window.matchMedia(query);

@@ -49,7 +49,7 @@ export const isSpeechRecognitionAvailable = (): boolean => {
 // Local transcription using Web Speech API (live only, not for files)
 export const createSpeechRecognition = (
   options: TranscriptionOptions = {}
-): SpeechRecognition | null => {
+): any | null => {
   const SpeechRecognition =
     (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 

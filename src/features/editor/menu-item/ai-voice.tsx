@@ -17,11 +17,6 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger
-} from "@/components/ui/collapsible";
 
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";

@@ -210,7 +210,7 @@ const Editor = ({ tempId, id }: { tempId?: string; id?: string }) => {
         </div>
 
         {/* Right Panel - Properties (Desktop only) */}
-        {panels.rightSidebar?.visible && <ControlItem />}
+        {isLargeScreen && panels.rightSidebar?.visible && <ControlItem />}
       </div>
 
       {/* Hidden Panel Indicators */}

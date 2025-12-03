@@ -243,11 +243,7 @@ const Smart = ({ trackItem }: SmartProps) => {
               onClick={() => runFeature(feature)}
               disabled={!feature.isAvailable || !trackItem}
             >
-              {state.status === "processing" ? (
-                <Loader2 size={12} className="animate-spin mr-1" />
-              ) : (
-                <Sparkles size={12} className="mr-1" />
-              )}
+              <Sparkles size={12} className="mr-1" />
               Apply
             </Button>
           )}
